@@ -100,3 +100,5 @@ ignore = [
 "tests/**" = ["D", "ANN", "PLR"]
 # Notebooks put the sys.path bootstrap before imports and use prose cells instead of docstrings.
 "notebooks/**" = ["D", "E402"]
+# Dashboard copy uses typographic dashes, arrows and multiplication signs on purpose.
+"src/hybrid_power/presentation/dashboard.py" = ["RUF001"]

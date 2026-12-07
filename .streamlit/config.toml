@@ -1,0 +1,32 @@
+# Design tokens for the dashboard. Component-level polish lives in
+# src/hybrid_power/presentation/theme.py.
+[theme]
+base = "light"
+primaryColor = "#0B4F6C"
+backgroundColor = "#F6F8FA"
+secondaryBackgroundColor = "#EEF2F5"
+textColor = "#1B2733"
+borderColor = "#DCE3E9"
+greenColor = "#2E8B57"
+redColor = "#B03A2E"
+orangeColor = "#D08A2E"
+blueColor = "#0B4F6C"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+baseFontSize = 14
+baseRadius = "6px"
+buttonRadius = "6px"
+showWidgetBorder = true
+showSidebarBorder = true
+metricValueFontSize = "1.5rem"
+metricValueFontWeight = 600
+headingFontWeights = [650, 600, 600, 600, 600, 600]
+dataframeBorderColor = "#E3E8ED"
+dataframeHeaderBackgroundColor = "#F1F4F7"
+dataframeHeaderTextColor = "#3B4A58"
+
+[theme.sidebar]
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F3F6F8"
+
+[client]
+toolbarMode = "viewer"

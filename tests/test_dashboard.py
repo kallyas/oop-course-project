@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from hybrid_power.presentation.dashboard import KpiDelta
+from hybrid_power.presentation.dashboard import PRESETS, KpiDelta
 
 APP = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 
@@ -25,7 +25,11 @@ def test_dashboard_renders_without_errors(app: AppTest) -> None:
     labels = [metric.label for metric in app.metric]
     assert "Operating cost" in labels
     assert "Diesel used" in labels
-    assert any("Recommended strategy" in info.value for info in app.info)
+    assert "Cost per kWh" in labels
+    banner = next(md.value for md in app.markdown if "hp-banner" in md.value)
+    assert "Recommended" in banner
+    assert "<code>optimizer</code> selected" in banner
+    assert "lower operating cost at full reliability" in banner
     # Equal reliability is reported as a neutral "no change", not a red "+0.0".
     unmet = next(metric for metric in app.metric if metric.label == "Unmet demand")
     assert unmet.delta == "no change"
@@ -36,7 +40,7 @@ def test_dashboard_renders_without_errors(app: AppTest) -> None:
 def test_changing_inputs_reruns_simulation(app: AppTest) -> None:
     app.slider(key="default:days").set_value(5).run()
     assert not app.exception
-    steps = next(metric for metric in app.metric if metric.label == "Steps")
+    steps = next(metric for metric in app.metric if metric.label == "Time steps")
     assert steps.value == "120"
 
 
@@ -47,6 +51,20 @@ def test_depleted_battery_start_is_accepted(app: AppTest) -> None:
     assert not app.exception
     assert not app.error
     assert app.metric
+
+
+@pytest.mark.parametrize("preset", list(PRESETS))
+def test_every_preset_simulates(app: AppTest, preset: str) -> None:
+    app.selectbox(key="preset").set_value(preset).run()
+    assert not app.exception
+    assert not app.error
+    days = app.slider(key=f"{PRESETS[preset].key}:days")
+    assert days.value == 30
+
+
+def test_decision_log_filters_combine(app: AppTest) -> None:
+    app.button_group(key="log_filters").set_value(["Grid outage", "Unmet demand"]).run()
+    assert not app.exception
 
 
 def test_heatmap_tab_switches_metric(app: AppTest) -> None:
@@ -63,8 +81,9 @@ def test_fleet_study_runs_from_form(app: AppTest) -> None:
     assert "Mean cost saving" in labels
     sites = next(metric for metric in app.metric if metric.label == "Sites simulated")
     assert sites.value == "5"
-    alerts = [*app.success, *app.warning, *app.error]
-    assert any("Direction is" in alert.value for alert in alerts)
+    banner = [md.value for md in app.markdown if "hp-banner" in md.value][-1]
+    assert "across 5 sites" in banner
+    assert any(tag in banner for tag in ("Consistent", "Direction holds", "Inconsistent"))
 
 
 @pytest.mark.parametrize(
