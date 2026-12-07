@@ -1,2 +1,3 @@
-# Used by Streamlit Community Cloud: installs this package and its dependencies from pyproject.toml.
-.
+# Used by Streamlit Community Cloud. Editable install (-e): the app imports the package from
+# src/ in the checkout, so a git push takes effect without waiting for a dependency reinstall.
+-e .
