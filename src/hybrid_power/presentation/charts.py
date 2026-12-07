@@ -21,22 +21,30 @@ from hybrid_power.fleet.consistency import ConsistencyReport
 from hybrid_power.fleet.simulator import FleetResult
 from hybrid_power.simulation.engine import SimulationResult
 
-#: Consistent colour per energy path across every chart.
+#: Consistent colour per energy path across every chart: green for renewables,
+#: cool blues for grid and storage, amber for diesel, red for unserved load.
 SOURCE_COLOURS: Mapping[str, str] = {
-    "solar": "#E9A23B",
-    "battery": "#3A7CA5",
-    "grid": "#7A8691",
-    "generator": "#C8553D",
-    "unmet": "#2B2D42",
-    "demand": "#111111",
+    "solar": "#3E9B5F",
+    "battery": "#3B82C4",
+    "grid": "#6B7F94",
+    "generator": "#D08A2E",
+    "unmet": "#C0392B",
+    "demand": "#1B2733",
 }
 
 #: Colour per built-in strategy; unknown strategies fall back to Plotly's palette.
 STRATEGY_COLOURS: Mapping[str, str] = {
-    "baseline": "#7A8691",
-    "solar_first": "#E9A23B",
-    "optimizer": "#2A9D8F",
+    "baseline": "#98A4B1",
+    "solar_first": "#5BA4B0",
+    "optimizer": "#0B4F6C",
 }
+
+_INK = "#1B2733"
+_MUTED = "#5B6B7A"
+_GRID = "#EBEFF3"
+_AXIS = "#CBD3DB"
+_FONT = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif"
+_TARIFF = "#6D5BA8"
 
 _FLOW_SERIES: tuple[tuple[str, str, str], ...] = (
     ("solar_to_load", "Solar", "solar"),
@@ -46,14 +54,27 @@ _FLOW_SERIES: tuple[tuple[str, str, str], ...] = (
     ("unmet_kwh", "Unmet", "unmet"),
 )
 
+#: Single-hue ramps (light = low) in the hue of the quantity they show.
+_RAMPS: Mapping[str, list[str]] = {
+    "demand": ["#F3F6F9", "#9DC0D3", "#0B4F6C"],
+    "cost": ["#F7F5F2", "#C9B79C", "#6B4E2E"],
+    "grid": ["#F3F5F7", "#A9B7C5", "#34495E"],
+    "generator": ["#FBF5EC", "#E7B46B", "#9A5A12"],
+    "solar": ["#F2F8F4", "#93C9A4", "#1F6B3A"],
+    "unmet": ["#FBF1F0", "#E79A91", "#8E2318"],
+}
+
+#: Diverging scale for savings: red = costs more than the baseline, green = saves.
+_SAVINGS_SCALE: list[list[float | str]] = [[0.0, "#B03A2E"], [0.5, "#F5F6F7"], [1.0, "#2E8B57"]]
+
 #: Metrics available to the heatmaps: label -> (column, colour scale).
-HEATMAP_METRICS: Mapping[str, tuple[str, str]] = {
-    "Energy demand (kWh)": ("demand_kwh", "Blues"),
-    "Operating cost": ("total_cost", "YlOrRd"),
-    "Grid import (kWh)": ("grid_import", "Greys"),
-    "Generator output (kWh)": ("generator_output", "Reds"),
-    "Solar used (kWh)": ("solar_used", "YlOrBr"),
-    "Unmet demand (kWh)": ("unmet_kwh", "Purples"),
+HEATMAP_METRICS: Mapping[str, tuple[str, list[str]]] = {
+    "Energy demand (kWh)": ("demand_kwh", _RAMPS["demand"]),
+    "Operating cost": ("total_cost", _RAMPS["cost"]),
+    "Grid import (kWh)": ("grid_import", _RAMPS["grid"]),
+    "Generator output (kWh)": ("generator_output", _RAMPS["generator"]),
+    "Solar used (kWh)": ("solar_used", _RAMPS["solar"]),
+    "Unmet demand (kWh)": ("unmet_kwh", _RAMPS["unmet"]),
 }
 
 _WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
@@ -70,7 +91,7 @@ def _with_derived(frame: pd.DataFrame) -> pd.DataFrame:
     return derived
 
 
-def _metric(label: str) -> tuple[str, str]:
+def _metric(label: str) -> tuple[str, list[str]]:
     try:
         return HEATMAP_METRICS[label]
     except KeyError as exc:
@@ -81,22 +102,56 @@ def _metric(label: str) -> tuple[str, str]:
 
 
 class ChartFactory:
-    """Build Plotly figures from profiles, results and metrics."""
+    """Build Plotly figures from profiles, results and metrics.
 
-    def __init__(self, currency: str = "USD", template: str = "plotly_white") -> None:
+    With ``titles=False`` the figures carry no title of their own, for hosts
+    (such as the dashboard) that label each chart in surrounding markup; the
+    legend then sits above the plot where the title would have been.
+    """
+
+    def __init__(
+        self, currency: str = "USD", template: str = "plotly_white", *, titles: bool = True
+    ) -> None:
         self._currency = currency
         self._template = template
+        self._titles = titles
 
     def _finish(self, figure: go.Figure, title: str, height: int = 420) -> go.Figure:
+        if self._titles:
+            heading: dict[str, object] = {
+                "text": title,
+                "x": 0,
+                "xanchor": "left",
+                "font": {"size": 15, "color": _INK},
+            }
+            # Below the plot, so a legend that wraps never covers the title.
+            legend = {"orientation": "h", "yanchor": "top", "y": -0.16, "x": 0}
+            margin = {"l": 48, "r": 16, "t": 52, "b": 84}
+        else:
+            heading = {"text": ""}
+            legend = {"orientation": "h", "yanchor": "bottom", "y": 1.0, "x": 0}
+            margin = {"l": 48, "r": 16, "t": 28, "b": 40}
         figure.update_layout(
-            title=title,
+            title=heading,
             template=self._template,
             height=height,
             hovermode="x unified",
-            # Below the plot, so a legend that wraps never covers the title.
-            legend={"orientation": "h", "yanchor": "top", "y": -0.18, "x": 0},
-            margin={"l": 40, "r": 20, "t": 60, "b": 100},
+            font={"family": _FONT, "size": 12, "color": _MUTED},
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+            legend={
+                **legend,
+                "font": {"size": 12, "color": _INK},
+                "bgcolor": "rgba(0,0,0,0)",
+                "traceorder": "normal",
+            },
+            hoverlabel={"font": {"family": _FONT, "size": 12}, "bordercolor": _AXIS},
+            margin=margin,
+            bargap=0.35,
         )
+        figure.update_xaxes(gridcolor=_GRID, linecolor=_AXIS, zeroline=False, ticks="")
+        figure.update_yaxes(gridcolor=_GRID, linecolor=_AXIS, zerolinecolor=_AXIS, ticks="")
+        figure.update_annotations(font={"size": 12, "color": _INK})
         return figure
 
     @staticmethod
@@ -154,13 +209,18 @@ class ChartFactory:
                 x=frame["timestamp"],
                 y=frame["tariff_per_kwh"],
                 name=f"Tariff ({self._currency}/kWh)",
-                line={"color": "#6A4C93", "shape": "hv"},
+                line={"color": _TARIFF, "shape": "hv"},
             ),
             row=3,
             col=1,
         )
         figure.update_yaxes(tickvals=[0, 1], ticktext=["off", "on"], row=2, col=1)
-        return self._finish(figure, "Operating profile", height=560)
+        figure = self._finish(figure, "Operating profile", height=560)
+        # Left-aligned panel titles; without a figure title the legend moves right to clear them.
+        figure.update_annotations(x=0, xanchor="left")
+        if not self._titles:
+            figure.update_layout(legend={"x": 1, "xanchor": "right"})
+        return figure
 
     # ------------------------------------------------------------------ #
     # Single-strategy views
@@ -176,7 +236,8 @@ class ChartFactory:
                     y=frame[column],
                     name=label,
                     stackgroup="load",
-                    line={"width": 0, "color": SOURCE_COLOURS[colour_key]},
+                    line={"width": 0.6, "color": SOURCE_COLOURS[colour_key]},
+                    fillcolor=SOURCE_COLOURS[colour_key],
                     hovertemplate="%{y:.2f} kWh",
                 )
             )
@@ -251,7 +312,7 @@ class ChartFactory:
         parts = (
             ("Grid energy", [m.grid_cost for m in metrics], SOURCE_COLOURS["grid"]),
             (
-                "Diesel + maintenance",
+                "Diesel + O&M",
                 [m.generator_cost for m in metrics],
                 SOURCE_COLOURS["generator"],
             ),
@@ -362,7 +423,7 @@ class ChartFactory:
                 y=[label for _, label in value.index],
                 customdata=np.dstack([demand.to_numpy(), cost.to_numpy()]),
                 colorscale=colours,
-                colorbar={"title": metric},
+                colorbar={"title": {"text": metric, "side": "right"}, "thickness": 12},
                 hovertemplate=(
                     "%{y} %{x}<br>"
                     f"{metric}: %{{z:,.2f}}<br>"
@@ -375,7 +436,9 @@ class ChartFactory:
         )
         figure.update_yaxes(autorange="reversed", title_text="Day")
         figure.update_xaxes(title_text="Hour of day")
-        height = max(360, 22 * len(value.index) + 140)
+        figure.update_xaxes(showgrid=False, dtick=2)
+        figure.update_yaxes(showgrid=False)
+        height = max(340, 18 * len(value.index) + 120)
         figure = self._finish(figure, f"Hourly {metric.lower()} - {result.strategy_name}", height)
         figure.update_layout(hovermode="closest")
         return figure
@@ -413,7 +476,7 @@ class ChartFactory:
                 f"({self._currency})"
             ),
             colour_title=f"Saved ({self._currency})",
-            colours="RdYlGn",
+            colours=_SAVINGS_SCALE,
             centre=0.0,
         )
 
@@ -425,7 +488,7 @@ class ChartFactory:
         cost: pd.Series,
         title: str,
         colour_title: str,
-        colours: str,
+        colours: list[str] | list[list[float | str]],
         centre: float | None = None,
     ) -> go.Figure:
         dates = pd.DatetimeIndex(values.index)
@@ -456,23 +519,26 @@ class ChartFactory:
                 y=week_labels,
                 text=text,
                 texttemplate="%{text}",
+                textfont={"size": 11},
                 customdata=custom,
                 colorscale=colours,
                 zmid=centre,
-                colorbar={"title": colour_title},
+                colorbar={"title": {"text": colour_title, "side": "right"}, "thickness": 12},
                 hovertemplate=(
                     "%{customdata[0]}<br>"
                     f"{colour_title}: %{{z:,.2f}}<br>"
                     "Demand: %{customdata[1]} kWh<br>"
                     f"Cost: %{{customdata[2]}} {self._currency}<extra></extra>"
                 ),
-                xgap=4,
-                ygap=4,
+                xgap=3,
+                ygap=3,
             )
         )
         figure.update_yaxes(autorange="reversed")
         figure.update_xaxes(side="top")
-        figure = self._finish(figure, title, height=max(300, 70 * n_weeks + 150))
+        figure.update_xaxes(showgrid=False)
+        figure.update_yaxes(showgrid=False)
+        figure = self._finish(figure, title, height=max(260, 56 * n_weeks + 110))
         figure.update_layout(hovermode="closest")
         return figure
 
@@ -548,11 +614,11 @@ class ChartFactory:
                 y=fleet.savings_pct(candidate),
                 mode="markers",
                 marker={
-                    "size": 8 + 14 * (loads - loads.min()) / max(float(np.ptp(loads)), 1e-9),
+                    "size": 7 + 13 * (loads - loads.min()) / max(float(np.ptp(loads)), 1e-9),
                     "color": [o.grid_availability * 100 for o in outcomes],
-                    "colorscale": "Viridis",
-                    "colorbar": {"title": "Grid availability (%)"},
-                    "line": {"width": 0.5, "color": "#333"},
+                    "colorscale": _RAMPS["demand"],
+                    "colorbar": {"title": {"text": "Grid availability (%)", "side": "right"}},
+                    "line": {"width": 0.5, "color": "#FFFFFF"},
                 },
                 text=[o.site_id for o in outcomes],
                 customdata=loads,

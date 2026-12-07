@@ -104,16 +104,18 @@ The hosted app runs on Streamlit Community Cloud. It installs the package from
 The sidebar controls every input from the proposal: simulation days, site demand, solar availability
 (PV size, sky clearness, cloud variability), grid availability (outage frequency and duration),
 peak and off-peak tariffs, diesel price, battery capacity, SoC window and initial charge, generator
-size and tank, and the optimiser rules. You can upload your own profile CSV, and save or reload a
-scenario as JSON.
+size and tank, and the optimiser rules. It opens on a **preset** (reference, rural weak grid, urban
+stable grid, high outage, cloudy season); site and equipment size stay visible, and tuning
+parameters sit under **Advanced**. Under **Data import** you can upload your own profile CSV or
+reload a saved scenario JSON.
 
 | Tab               | Content                                                                  |
 | ----------------- | ------------------------------------------------------------------------ |
-| KPI header        | Optimiser vs baseline: cost, diesel, CO₂, renewable share, run hours, unmet demand |
-| **Comparison**    | Cost breakdown, energy mix, fuel/hours/CO₂, cumulative cost, KPI table    |
+| Header            | Scenario summary, recommended strategy, and optimiser-vs-baseline KPIs grouped as cost · fuel & emissions · reliability & renewables |
+| **Comparison**    | Strategy cards, cost breakdown, energy mix, cumulative cost, fuel/hours/CO₂, KPI table |
 | **Power flow**    | Hourly stacked power flow, battery SoC for all strategies, daily energy  |
 | **Heatmaps**      | Hour × day grid and weekday calendar of energy or cost, and a calendar of daily savings vs baseline |
-| **Decision log**  | Each hour's decision and its reasons, filterable by outage or unmet hours |
+| **Decision log**  | Each hour's decision and its reasons, filterable by outage, unmet-demand or generator hours |
 | **Fleet study**   | Few vs many base stations: convergence chart, per-site savings, savings drivers, consistency verdict |
 | **Input profile** | Demand, PV potential, grid status and tariff over time                    |
 | **Export**        | Download scenario JSON, profile CSV, KPI CSV and hourly results          |
@@ -507,11 +509,12 @@ CLI smoke test whose results are uploaded as an artifact.
 │   ├── simulation/            # Scenario, SimulationEngine, observers, results
 │   ├── analytics/             # PerformanceMetrics, MetricsCalculator, ComparisonReport
 │   ├── fleet/                 # FleetGenerator, FleetSimulator, SummaryStatistics, ConsistencyStudy
-│   └── presentation/          # ChartFactory (Plotly) and Streamlit dashboard
+│   └── presentation/          # ChartFactory (Plotly), Streamlit dashboard, theme (CSS)
 ├── tests/                     # pytest + Hypothesis + Streamlit AppTest
 ├── data/                      # sample scenario JSON and 30-day profile CSV
 ├── notebooks/                 # Jupyter computational study
 ├── streamlit_app.py           # dashboard entry point
+├── .streamlit/config.toml     # dashboard theme (colours, font, radii)
 ├── requirements.txt           # Streamlit Cloud install (the package itself)
 ├── .github/workflows/ci.yml   # continuous integration
 └── pyproject.toml             # packaging and tool configuration
