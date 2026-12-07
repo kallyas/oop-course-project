@@ -7,6 +7,10 @@
 [data-testid="stHeader"] { background: transparent; }
 [data-testid="stMainBlockContainer"] { padding-top: 2.2rem; padding-bottom: 3rem; max-width: 1480px; }
 
+/* Streamlit pulls markdown blocks up by -1rem to offset a paragraph's bottom margin. The
+   hp-* snippets set their own margins, so cancel it or their last line overflows the card. */
+[data-testid="stMarkdownContainer"]:has(> [class^="hp-"]) { margin-bottom: 0; }
+
 /* Typography */
 [data-testid="stMainBlockContainer"] h1 {
   font-size: 24px; font-weight: 650; letter-spacing: -0.01em; padding: 0; color: var(--hp-ink);
