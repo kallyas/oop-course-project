@@ -97,9 +97,11 @@ streamlit run streamlit_app.py      # or: hybrid-power dashboard
 ```
 
 The hosted app runs on Streamlit Community Cloud. It installs the package from
-`requirements.txt`, which points to this project (`.`), so the dependencies are defined only in
-`pyproject.toml`. To deploy your own copy, create an app from this repository with
-`streamlit_app.py` as the main file.
+`requirements.txt`, which installs this project in editable mode (`-e .`), so the dependencies are
+defined only in `pyproject.toml` and the app always runs the code in the checkout. Streamlit Cloud
+reinstalls packages only when `requirements.txt` changes, so after changing dependencies in
+`pyproject.toml`, also edit `requirements.txt` (a comment is enough) to trigger a reinstall. To
+deploy your own copy, create an app from this repository with `streamlit_app.py` as the main file.
 
 The sidebar controls every input from the proposal: simulation days, site demand, solar availability
 (PV size, sky clearness, cloud variability), grid availability (outage frequency and duration),
